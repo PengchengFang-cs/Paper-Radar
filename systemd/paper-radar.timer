@@ -1,0 +1,14 @@
+[Unit]
+Description=Paper Radar weekly trigger (Tuesday 02:00, only arms on loginX001)
+ConditionHost=loginX001*
+
+[Timer]
+OnCalendar=Tue *-*-* 02:00:00
+# If the login node was down at fire time, run as soon as it is back
+Persistent=true
+# Spread the load a little, mirrors the old jitte
+RandomizedDelaySec=600
+Unit=paper-radar.service
+
+[Install]
+WantedBy=timers.target

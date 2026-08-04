@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//home/pf2m24/.claude/.credentials.json)",
+      "Read(//home/pf2m24/.claude/feishu.json)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.claude/feishu.json)",
+      "Read(//scratch/pf2m24/.secrets/**)",
+      "Read(//iridisfs/scratch/pf2m24/.secrets/**)"
+    ]
+  }
+}

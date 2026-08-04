@@ -1,0 +1,15 @@
+[Unit]
+Description=Paper Radar fallback trigger (Tuesday 05:00, only arms on loginX002)
+ConditionHost=loginX002*
+
+[Timer]
+# Three hours after the primary fires. Common case: report exists by ~04:40
+# (stage-1 cap 150 min). A primary legitimately still running at 05:00 is
+# covered by the heartbeat check (notify-only, no takeover).
+OnCalendar=Tue *-*-* 05:00:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=paper-radar-fallback.service
+
+[Install]
+WantedBy=timers.target

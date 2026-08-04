@@ -1,0 +1,15 @@
+[Unit]
+Description=Paper Radar weekly arXiv scan
+After=network-online.target
+# Unit files live in the NFS-shared home, so every login node's user manager
+# loads them; without this guard the pipeline ran (and pushed) twice on
+# 2026-08-04. Primary node is loginX001; loginX002 runs the fallback watchdog.
+ConditionHost=loginX001*
+
+[Service]
+Type=oneshot
+ExecStart=/scratch/pf2m24/paper-radar/run_radar.sh
+# Backstop only — real time bounds are the in-script stage timeouts
+# (150min + 120min, sized at 2-3x typical duration so slow-but-healthy
+# runs never hit them), which always leave room for the Feishu push.
+TimeoutStartSec=18000

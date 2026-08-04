@@ -1,0 +1,183 @@
+# Paper Radar - Research Interests Configuration
+# Modify keywords and categories to match your research focus
+
+# arXiv categories to fetch
+categories:
+  - cs.AI
+  - cs.CV
+  - cs.CL
+  - cs.LG
+  - cs.RO
+
+# How many days to look back (weekly cadence — the timer run passes --days 7;
+# this default applies to manual runs without the flag)
+days: 7
+
+# Max papers to keep after hybrid retrieval (RRF fusion output)
+max_papers: 1200
+
+# Max papers in raw fetch mode (before retrieval filtering)
+# Raised to cover multi-week backfill windows without starving later categories.
+raw_max_papers: 15000
+
+# Scoring thresholds (used by Claude in the skill)
+relevance_threshold: 3   # 1-5, papers >= this enter quality scoring
+quality_threshold: 3      # 1-5, papers >= this appear in final report
+combined_threshold: 9     # relevance + quality must be >= this to appear in report
+
+# --- Pipeline mode ---
+pipeline_mode: hybrid
+
+# --- OpenReview ---
+# NOTE (2026-07): OpenReview api2 now returns 403 ChallengeRequiredError (CAPTCHA
+# wall) for anonymous requests, so daily OpenReview fetch stays disabled and
+# conference fetch via fetch_conference.py is currently blocked.
+openreview:
+  enabled: false
+
+# --- Carryover ---
+carryover:
+  enabled: true
+  min_relevance: 4   # Only carry papers with relevance >= this
+
+# ============================================================================
+# Research focus (restructured 2026-07-21): 5 directions
+#   motion  = Motion Generation
+#   vla     = Vision-Language-Action — PURE reactive obs+language -> action policies
+#   wam     = World-Action Models — robot policies that JOINTLY model world
+#             dynamics/future AND action (CORE robotics interest, sits between
+#             vla and pure world models)
+#   wm      = Pure World Models — video/latent/interactive/game world models &
+#             neural simulators that do NOT emit robot actions. User FOLLOWS these
+#             (new directions) but does not build them -> secondary priority.
+#   general = Foundational / general-purpose architectures & models
+#             (ViT/DiT/SSM-style backbones, representation & generative model
+#              design) — "generic but strong" high-quality works
+# 2026-07-21 change: split old direction-3 ("World Models") into wam (world-ACTION,
+#   robot core) vs wm (pure world model, watch-only). Fixes world-action papers
+#   being mis-filed under vla. Discrete-action bias: see research_profile note.
+# Dropped from previous config: mri, efficiency (as standalone directions).
+# ============================================================================
+
+# Keywords for hybrid retrieval query building (title + abstract)
+keywords:
+  # --- 1. Motion Generation ---
+  - motion generation
+  - motion synthesis
+  - human motion
+  - HumanML3D
+  - motion diffusion
+  - text-to-motion
+  - physics-based motion
+  - physics-based character
+  - character animation
+  - motion in-betweening
+  - human-object interaction generation
+  - human-scene interaction
+  - humanoid locomotion
+  - two-person interaction generation
+
+  # --- 2. VLA Robotics (language-conditioned policies) ---
+  - vision-language-action
+  - vision language action
+  - VLA
+  - robot manipulation
+  - generalist robot policy
+  - robot foundation model
+  - embodied policy
+  - action chunking
+  - action tokenizer
+  - flow-matching policy
+  - diffusion policy
+  - bimanual manipulation
+  - dexterous manipulation
+  # discrete-action leaning (mild-preference boost for recall)
+  - discrete action tokens
+  - autoregressive action prediction
+  - vector quantized action
+  - residual VQ action tokenizer
+  - discrete diffusion policy
+  - masked action modeling
+  - next-token action prediction
+
+  # --- 3. World Models ---
+  - world model
+  - world action model
+  - WAM
+  - Dreamer
+  - latent dynamics
+  - latent world model
+  - video world model
+  - action-conditioned prediction
+  - predictive world model
+  - model-based reinforcement learning
+  - neural simulator
+  - imagination-based policy
+  - interactive world model
+
+  # --- 4. General / Foundational Architectures & Models ---
+  - vision transformer
+  - diffusion transformer
+  - state space model
+  - Mamba
+  - linear attention
+  - self-supervised representation learning
+  - masked autoencoder
+  - joint embedding predictive architecture
+  - flow matching
+  - autoregressive image generation
+  - image tokenizer
+  - foundation model
+  - multimodal foundation model
+  - scaling laws
+  - efficient attention
+
+# Additional retrieval terms (auto-enriched 2026-08-04, one-time expansion for recall)
+enriched_keywords:
+  # --- 1. Motion Generation ---
+  - kinematic motion generation
+  - motion retargeting
+  - SMPL body model
+  - text-driven character animation
+  - motion capture synthesis
+
+  # --- 2. VLA Robotics ---
+  - language-conditioned manipulation
+  - imitation learning robot policy
+  - cross-embodiment policy
+  - teleoperation demonstration data
+  - robot policy fine-tuning
+  - generalist manipulation policy
+
+  # --- 3. World Models ---
+  - video prediction model
+  - learned simulator
+  - latent action model
+  - Genie interactive world model
+  - world model for planning
+
+  # --- 4. General / Foundational Architectures & Models ---
+  - tokenizer-free generation
+  - hybrid attention architecture
+  - multimodal large language model
+  - pretraining recipe
+  - representation learning benchmark
+
+# Your research directions (used by Claude for relevance scoring)
+# Direction tags Claude should use: motion, vla, wam, wm, general
+# NOTE: user is a ROBOTICS researcher. vla + wam are what they actively work on;
+# wm (pure world models) is a "follow the new directions" watch bucket, not core.
+research_profile: |
+  1. [motion] Motion Generation: HumanML3D-based generation, text-to-motion, physics-constrained / physics-based motion diffusion, character animation, humanoid locomotion, motion in-betweening, two-person interaction, human-object/human-scene interaction generation. Physics realism and controllability are key sub-themes.
+
+  2. [vla] VLA Robotics — PURE language-to-action policies: Vision-Language-Action models that map multimodal observations + language DIRECTLY to robot actions WITHOUT explicitly modeling world dynamics / future prediction, e.g., pi_0, GR00T, MolmoAct, Pi-05. Includes generalist robot policies, action tokenizers/chunking, flow-matching/diffusion action experts, bimanual/dexterous manipulation, fine-tuning/steering recipes. KEY discriminator vs wam: if the model ALSO predicts future observations / world dynamics as part of the policy, it is [wam], NOT [vla].
+
+  3. [wam] World-Action Models (CORE robotics interest): robot policies that JOINTLY model world dynamics / future prediction AND action — i.e., the model both imagines how the world evolves and produces control. Examples: world-action models (FlowWAM, VT-WAM, Bridge-WA, ABot-M, DynaWM, DreamSteer-style deployment steering via latent world models), Dreamer-style model-based robot learning, action-conditioned predictive models used for control, VLA+future-latent-alignment hybrids. KEY signal: forward dynamics / future prediction is used FOR robot control. This is the vla<->world-model bridge and the user's sweet spot. A paper tagged [vla, wam] should take PRIMARY = wam whenever it explicitly predicts the world.
+
+  4. [wm] Pure World Models (WATCH — user follows but does NOT build): models that learn world dynamics / future prediction WITHOUT emitting robot actions — video world models, latent-dynamics models, interactive/generative & game world models (Genie-style), neural simulators, video foundation models used as world models. Relevant as trend-watching; score relevance normally but this is secondary priority relative to vla/wam. If a "world model" paper also does robot control, it is [wam], not [wm].
+
+  5. [general] Foundational / General-purpose Architectures & Models: high-quality, broadly-applicable model works not tied to a single application niche. Covers backbone architectures (ViT, Diffusion Transformers/DiT, state-space models like Mamba, linear/efficient attention, hybrids), representation learning (self-supervised, masked modeling, JEPA), core generative modeling (diffusion, flow matching, autoregressive image/video generation, tokenizers), and foundation/multimodal models plus scaling/training insights. Prioritize genuinely novel, strong, generalizable contributions over incremental application papers. The "generic but excellent" bucket.
+
+  Direction priority tie-break: if a paper fits multiple, prefer the most specific application direction as primary, in this order motion > wam > vla > wm > general. Concretely: (a) a robot policy that ALSO predicts world dynamics = PRIMARY [wam] (add [vla] as secondary if desired); (b) a pure reactive policy = [vla]; (c) a world model with NO robot action = [wm]; (d) add [general] only when the core contribution is a general-purpose method. A general architecture demonstrated mainly on VLA should be [vla, general] with primary [vla].
+
+  Discrete-action preference (MILD tilt — tie-break only, do NOT down-rank continuous): the user currently leans toward DISCRETE action modeling in vla/wam — discrete action tokens, autoregressive / next-token action prediction, VQ / residual-VQ action tokenizers, discrete-diffusion action experts, masked/discrete action modeling. When two vla/wam papers have equal (relevance, quality), prefer the discrete one and surface it first. Continuous flow-matching/diffusion action experts are still fully in scope and scored normally — this is a display/tie ordering preference, not a filter or a penalty.

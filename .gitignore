@@ -1,0 +1,17 @@
+# 数据产物 — 不属于框架本身
+output/
+logs/
+reports/
+legacy/
+
+# 运行时状态
+.radar.lock
+.heartbeat
+
+# Python
+__pycache__/
+*.pyc
+
+# 任何密钥都不入库（实际存放在 /scratch/<user>/.secrets/ 与 ~/.claude/，均在仓库外）
+*.secret
+*secrets*
