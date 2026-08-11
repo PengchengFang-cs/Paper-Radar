@@ -12,15 +12,30 @@ Usage:
 import arxiv
 import json
 import os
+import re
 import sys
+import time
 import argparse
+import urllib.parse
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
+import requests
 import yaml
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.path.join(SCRIPT_DIR, "config.yaml")
 OUTPUT_DIR = os.path.join(SCRIPT_DIR, "output")
+
+# 2026-08-11: the export.arxiv.org search API started WAF-blocking queries
+# with programmatic signatures (sortBy/id_list params, submittedDate ranges)
+# from this cluster's egress IPs — "Rate exceeded." / silent tarpit. OAI-PMH
+# is arXiv's sanctioned bulk-harvesting interface on a separate host and is
+# unaffected, so it is now the primary fetch path; the arxiv-lib search path
+# remains as fallback. See memory/incident_arxiv_export_blocked_2026-08-11.md
+OAI_BASE = "https://oaipmh.arxiv.org/oai"
+OAI_NS = {"oai": "http://www.openarchives.org/OAI/2.0/",
+          "ax": "http://arxiv.org/OAI/arXiv/"}
 
 
 def load_config():
@@ -35,6 +50,129 @@ def matches_keywords(text, keywords):
         if kw.lower() in text_lower:
             return True
     return False
+
+
+def _collapse(text):
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def fetch_papers_oai(categories, keywords, days, max_papers, end_date=None):
+    """Bulk-harvest recent cs.* papers via OAI-PMH and filter locally.
+
+    Only innocuous parameters go over the wire (verb/metadataPrefix/set/
+    from/until, then resumptionToken) — no sortBy/id_list/submittedDate
+    query syntax, which the search-API WAF flags. Date window, category
+    and keyword filtering all happen client-side.
+    """
+    if end_date is None:
+        end_date = datetime.now(timezone.utc)
+    start_date = end_date - timedelta(days=days)
+
+    print(f"[OAI] Harvesting set=cs from {start_date:%Y-%m-%d} to {end_date:%Y-%m-%d}")
+    print(f"[OAI] Categories filter: {', '.join(categories)}")
+
+    wanted = set(categories)
+    session = requests.Session()
+    session.headers["User-Agent"] = "paper-radar/1.0 (academic weekly digest)"
+
+    params = {
+        "verb": "ListRecords",
+        "metadataPrefix": "arXiv",
+        "set": "cs",
+        "from": start_date.strftime("%Y-%m-%d"),
+        "until": end_date.strftime("%Y-%m-%d"),
+    }
+
+    unique_papers = {}
+    scanned = 0
+    page = 0
+    token_retry_unquoted = False
+
+    while True:
+        page += 1
+        try:
+            r = session.get(OAI_BASE, params=params, timeout=120)
+        except requests.RequestException as e:
+            print(f"[OAI] page {page} request failed: {e}", flush=True)
+            time.sleep(10)
+            r = session.get(OAI_BASE, params=params, timeout=120)
+
+        if r.status_code == 503:  # OAI flow control
+            wait = int(r.headers.get("Retry-After", "15"))
+            print(f"[OAI] 503 flow control, waiting {wait}s", flush=True)
+            time.sleep(min(wait, 120))
+            page -= 1
+            continue
+        r.raise_for_status()
+
+        root = ET.fromstring(r.content)
+        err = root.find("oai:error", OAI_NS)
+        if err is not None:
+            code = err.get("code", "")
+            if code == "badResumptionToken" and not token_retry_unquoted and "resumptionToken" in params:
+                # token opacity workaround: some server builds want it decoded
+                params["resumptionToken"] = urllib.parse.unquote(params["resumptionToken"])
+                token_retry_unquoted = True
+                page -= 1
+                continue
+            if code == "noRecordsMatch":
+                break
+            raise RuntimeError(f"OAI error {code}: {_collapse(err.text)}")
+
+        for rec in root.iter(f"{{{OAI_NS['oai']}}}record"):
+            meta = rec.find(f".//{{{OAI_NS['ax']}}}arXiv")
+            if meta is None:
+                continue
+            scanned += 1
+            pid = _collapse(meta.findtext(f"{{{OAI_NS['ax']}}}id"))
+            created = _collapse(meta.findtext(f"{{{OAI_NS['ax']}}}created"))
+            cats = _collapse(meta.findtext(f"{{{OAI_NS['ax']}}}categories")).split()
+
+            # window filter on submission date (OAI from/until match the
+            # datestamp, which also catches updates of older papers)
+            if created and not (start_date.strftime("%Y-%m-%d") <= created <= end_date.strftime("%Y-%m-%d")):
+                continue
+            if wanted and not (set(cats) & wanted):
+                continue
+            if pid in unique_papers:
+                continue
+
+            title = _collapse(meta.findtext(f"{{{OAI_NS['ax']}}}title"))
+            abstract = _collapse(meta.findtext(f"{{{OAI_NS['ax']}}}abstract"))
+            if keywords and not matches_keywords(f"{title} {abstract}", keywords):
+                continue
+
+            authors = []
+            for a in meta.findall(f".//{{{OAI_NS['ax']}}}author")[:10]:
+                fore = _collapse(a.findtext(f"{{{OAI_NS['ax']}}}forenames"))
+                key = _collapse(a.findtext(f"{{{OAI_NS['ax']}}}keyname"))
+                authors.append(_collapse(f"{fore} {key}"))
+
+            unique_papers[pid] = {
+                "id": pid,
+                "title": title,
+                "abstract": abstract,
+                "authors": authors,
+                "primary_category": cats[0] if cats else "",
+                "categories": cats,
+                "published": created,
+                "pdf_url": f"http://arxiv.org/pdf/{pid}",
+                "abs_url": f"http://arxiv.org/abs/{pid}",
+            }
+
+        token_el = root.find(f".//{{{OAI_NS['oai']}}}resumptionToken")
+        token = _collapse(token_el.text if token_el is not None else "")
+        print(f"[OAI] page {page}: scanned {scanned}, kept {len(unique_papers)}", flush=True)
+
+        if not token or len(unique_papers) >= max_papers:
+            break
+        params = {"verb": "ListRecords", "resumptionToken": token}
+        time.sleep(4)  # politeness between pages
+
+    papers = list(unique_papers.values())[:max_papers]
+    papers.sort(key=lambda p: p.get("published", ""), reverse=True)
+    print(f"[OAI] Total unique papers after filtering: {len(papers)}")
+    return papers
 
 
 def fetch_papers(categories, keywords, days, max_papers, end_date=None):
@@ -130,7 +268,14 @@ def main():
     if args.end_date:
         end_date = datetime.strptime(args.end_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
 
-    papers = fetch_papers(categories, keywords, days, max_papers, end_date=end_date)
+    # OAI-PMH first (immune to the search-API WAF), legacy search API as fallback
+    try:
+        papers = fetch_papers_oai(categories, keywords, days, max_papers, end_date=end_date)
+    except Exception as e:
+        print(f"[OAI] harvesting failed ({e}); falling back to search API", flush=True)
+        papers = []
+    if not papers:
+        papers = fetch_papers(categories, keywords, days, max_papers, end_date=end_date)
 
     if args.dry_run:
         print("\n[Dry run] Not saving. Sample titles:")

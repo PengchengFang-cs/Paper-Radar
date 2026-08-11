@@ -7,3 +7,4 @@
 - [reference_cvpr_cvf_scraping.md](reference_cvpr_cvf_scraping.md) — CVPR 从 openaccess.thecvf.com 抓取的完整方法（requests + Chrome UA）
 - [reference_feishu_docs.md](reference_feishu_docs.md) — 飞书云文档归档：凭证在 /scratch/pf2m24/.secrets/（不放 home，agent 被 deny 读取）、md→docx 导入链路与排查
 - [user_researcher.md](user_researcher.md) — Amber 的研究方向与沟通偏好（config.yaml research_profile 为打分事实来源）
+- [incident_arxiv_export_blocked_2026-08-11.md](incident_arxiv_export_blocked_2026-08-11.md) — arXiv search API 被 WAF 按程序化特征选择性限流；已修复：fetch 改走 OAI-PMH（oaipmh.arxiv.org）优先
