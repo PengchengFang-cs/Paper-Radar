@@ -51,7 +51,7 @@ You are running **unattended in headless mode** (`claude -p`), triggered by a sy
 6. **Insert into the report**, right after the report's opening summary (before the per-direction listings), in this order. Keep all existing content intact — this is an insertion, not a rewrite:
    - `## 🧭 本周风向` — Part A 的五个方向段落。
    - `## 🔬 本周深度点评（Opus 精读）` — 按方向分组，每篇一个小节（标题 + arXiv 链接 + 三段点评）；
-   - `### 💡 本周可借鉴 ideas` — 汇总 **5-10 条**具体 ideas（不限于一条）。每条结构：`idea 一句话 — 来源论文 — 第一步怎么试`。可以是单篇借鉴，也可以是跨论文组合（如"A 的 tokenizer + B 的训练目标"）。按可落地程度排序。
+   - `### 💡 本周可借鉴 ideas` — 汇总 **5-10 条**具体 ideas（不限于一条）。每条结构：`idea 一句话 — 来源论文 — 第一步怎么试`。可以是单篇借鉴，也可以是跨论文组合（如"A 的 tokenizer + B 的训练目标"）。按可落地程度排序。**覆盖面要求（Amber 2026-08-05）**：ideas 必须覆盖 wam/motion/vla 的全领域可能性——表示选择、训练配方、接口/架构设计、评测方法、跨论文普适规律都算；**不许向离散动作倾斜**，离散只在确实自然时作为其中一个选项出现。
    - `**未入选精读**`（仅当 step 3 裁剪过才有）— 落选的每篇一行原因，透明可审计。
 7. **Write the Feishu push digest** to `/scratch/pf2m24/paper-radar/output/push_digest_YYYY-MM-DD.txt` (plain text, Chinese, **3000-4000 字符**). 目标：Amber 只读这一条消息就能明白本周的大概情况——**写清楚比写短重要**，但每句都要有信息量，不许灌水：
    - Line 1: pipeline stats（扫描 X → 入报告 Y，新增/承接各多少）。
