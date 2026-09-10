@@ -1,6 +1,6 @@
 [Unit]
-Description=Paper Radar fallback trigger (Tuesday 05:00, only arms on loginX002)
-ConditionHost=loginX002*
+Description=Paper Radar fallback trigger (Tuesday 05:00, only arms on loginX003)
+ConditionHost=loginX003*
 
 [Timer]
 # Three hours after the primary fires. Common case: report exists by ~04:40

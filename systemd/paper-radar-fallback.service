@@ -1,7 +1,7 @@
 [Unit]
-Description=Paper Radar fallback watchdog (loginX002 takes over if loginX001 failed)
+Description=Paper Radar fallback watchdog (loginX003 takes over if loginX002 failed)
 After=network-online.target
-ConditionHost=loginX002*
+ConditionHost=loginX003*
 
 [Service]
 Type=oneshot

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ============================================================
-#  Paper Radar - fallback watchdog (loginX002)
+#  Paper Radar - fallback watchdog (loginX003)
 #
 #  Fired by paper-radar-fallback.timer every Tuesday 05:00,
-#  three hours after the primary run starts on loginX001.
+#  three hours after the primary run starts on loginX002.
 #
 #    report for today exists  -> primary succeeded, exit silently
 #    today's log still moving -> primary still running, notify, no re-run
@@ -77,13 +77,13 @@ fi
 if [[ -f "$RADAR_DIR/.heartbeat" && -n "$(find "$RADAR_DIR/.heartbeat" -mmin -10 2>/dev/null)" ]]; then
   echo "[$(date -Is)] fallback: primary heartbeat is fresh, not re-running."
   feishu_notify "Paper Radar 提示 ${TODAY}" \
-    "主节点 loginX001 的运行仍在进行中（心跳正常），loginX002 不重复运行。若其最终失败，主节点会自行推送失败通知。"
+    "主节点 loginX002 的运行仍在进行中（心跳正常），loginX003 不重复运行。若其最终失败，主节点会自行推送失败通知。"
   exit 0
 fi
 
 # Primary failed or never started — announce, then run the pipeline here.
 echo "[$(date -Is)] fallback: no report and no active run, taking over on $(hostname)."
 feishu_notify "Paper Radar 故障转移 ${TODAY}" \
-  "主节点 loginX001 未产出本周报告（可能宕机或运行失败），loginX002 开始补跑。完成或失败后会另行推送。"
+  "主节点 loginX002 未产出本周报告（可能宕机或运行失败），loginX003 开始补跑。完成或失败后会另行推送。"
 
 exec "$RADAR_DIR/run_radar.sh"

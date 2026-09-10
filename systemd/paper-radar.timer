@@ -1,6 +1,6 @@
 [Unit]
-Description=Paper Radar weekly trigger (Tuesday 02:00, only arms on loginX001)
-ConditionHost=loginX001*
+Description=Paper Radar weekly trigger (Tuesday 02:00, only arms on loginX002)
+ConditionHost=loginX002*
 
 [Timer]
 OnCalendar=Tue *-*-* 02:00:00

@@ -3,8 +3,10 @@ Description=Paper Radar weekly arXiv scan
 After=network-online.target
 # Unit files live in the NFS-shared home, so every login node's user manager
 # loads them; without this guard the pipeline ran (and pushed) twice on
-# 2026-08-04. Primary node is loginX001; loginX002 runs the fallback watchdog.
-ConditionHost=loginX001*
+# 2026-08-04. Primary node is loginX002 (Amber, 2026-09-10 — X001 proved
+# unreliable: timer thrashing, runs dying before first log line);
+# loginX003 runs the fallback watchdog. loginX001 is retired from rotation.
+ConditionHost=loginX002*
 
 [Service]
 Type=oneshot

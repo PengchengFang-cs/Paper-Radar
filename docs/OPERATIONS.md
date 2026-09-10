@@ -1,6 +1,6 @@
 # Paper Radar 服务器操作手册
 
-部署于 Iridis（Southampton HPC），登录节点 `loginX001.iridis.soton.ac.uk`，用户 `pf2m24`。
+部署于 Iridis（Southampton HPC），登录节点（现役：主 loginX002 / 兜底 loginX003；loginX001 已于 2026-09-10 退役——timer 抽风、运行在首行日志前即死），用户 `pf2m24`。
 迁移完成于 2026-08-04；首次无人值守运行当日成功（1905 篇扫描 → 126 篇入报告，约 80 分钟）。
 
 ---
@@ -8,17 +8,17 @@
 ## 1. 架构：为什么长这样
 
 ```
-loginX001（主节点）: paper-radar.timer  每周二 02:00 BST
-loginX002（兜底）  : paper-radar-fallback.timer  每周二 05:00 BST
+loginX002（主节点）: paper-radar.timer  每周二 02:00 BST
+loginX003（兜底）  : paper-radar-fallback.timer  每周二 05:00 BST
                      └─ run_radar_fallback.sh:
                         有今日报告 → 静默退出
                         .heartbeat 10 分钟内有更新 → 只发飞书提示，不重复跑
                           （不能看日志 mtime：claude -p 缓冲输出，整个阶段日志纹丝不动；
                            flock 在本集群是节点本地的，跨节点防重只能靠心跳+报告检查）
-                        否则 → 飞书通知「X001 失败,开始补跑」→ 跑 run_radar.sh
+                        否则 → 飞书通知「X002 失败,开始补跑」→ 跑 run_radar.sh
 
 systemd user timer (linger 两节点均已开启)
-  └─ paper-radar.service   ← ConditionHost=loginX001*（unit 在共享 home,所有节点都会加载,靠这行防止重复运行）
+  └─ paper-radar.service   ← ConditionHost=loginX002*（unit 在共享 home,所有节点都会加载,靠这行防止重复运行）
        └─ run_radar.sh
             ├─ Stage 1: claude -p routine_prompt.md  --model sonnet --effort high
             │    └─ 按 ~/.claude/skills/paper-radar/SKILL.md 执行：
@@ -48,7 +48,7 @@ systemd user timer (linger 两节点均已开启)
 ├── CLAUDE.md                       # claude 会话自动加载的工作区说明
 ├── run_radar.sh                    # 入口脚本（含 --smoke 模式；两阶段：sonnet 打分 + opus 精读）
 ├── feishu_docs.py                  # 报告 → 飞书云文档归档（凭证在 /scratch/pf2m24/.secrets/）
-├── run_radar_fallback.sh           # X002 看门狗：检查 X001 是否出报告，失败则通知+补跑
+├── run_radar_fallback.sh           # X003 看门狗：检查 X002 是否出报告，失败则通知+补跑
 ├── routine_prompt.md               # Stage 1 headless prompt（含无人值守约束）
 ├── deep_review_prompt.md           # Stage 2 headless prompt（top 论文全文精读点评）
 ├── config.yaml                     # 研究方向、关键词、阈值、max_papers
@@ -62,10 +62,10 @@ systemd user timer (linger 两节点均已开启)
 
 ~/.claude/skills/paper-radar/SKILL.md    # pipeline 的详细执行规范（Linux 路径版）
 ~/.claude/feishu.json                    # 飞书 webhook 配置（chmod 600）
-~/.config/systemd/user/paper-radar.service      # ConditionHost=loginX001*
-~/.config/systemd/user/paper-radar.timer        # 周二 02:00，仅 X001
-~/.config/systemd/user/paper-radar-fallback.service   # ConditionHost=loginX002*
-~/.config/systemd/user/paper-radar-fallback.timer     # 周二 05:00，仅 X002
+~/.config/systemd/user/paper-radar.service      # ConditionHost=loginX002*
+~/.config/systemd/user/paper-radar.timer        # 周二 02:00，仅 X002
+~/.config/systemd/user/paper-radar-fallback.service   # ConditionHost=loginX003*
+~/.config/systemd/user/paper-radar-fallback.timer     # 周二 05:00，仅 X003
 ```
 
 ## 3. 定时任务日常管理
@@ -87,7 +87,7 @@ systemctl --user enable --now paper-radar.timer    # 恢复
 
 # 改了 unit 文件之后必须（注意：两个节点各自 daemon-reload，unit 文件是共享的但 manager 不是）
 systemctl --user daemon-reload
-ssh loginX002 systemctl --user daemon-reload
+ssh loginX003 systemctl --user daemon-reload
 ```
 
 timer 配置要点：`OnCalendar=Tue *-*-* 02:00:00`、`Persistent=true`（节点当时宕机则恢复后补跑）、`RandomizedDelaySec=600`。
@@ -95,8 +95,8 @@ timer 配置要点：`OnCalendar=Tue *-*-* 02:00:00`、`Persistent=true`（节�
 **运行守卫**（都在 `run_radar.sh` 里，2026-08-04 双重审计后定稿）：
 - **并发锁**：`flock` on `.radar.lock`——只防同节点（本集群 flock 跨节点不生效，实测验证过）；跨节点防重靠 ISO 周守卫 + 心跳。
 - **ISO 周守卫**：当前 ISO 周已有 `report_YYYY-MM-DD.md` 就跳过整轮——防 `Persistent=true` 节点恢复后补跑。按自然周而不是"N 天内"判断，否则周中补跑会吞掉下一个正常周二。**手动强制重跑：`RADAR_FORCE=1 ./run_radar.sh`**。
-- **心跳**：运行期间每 60s touch `.heartbeat`，X002 看门狗以此判断 X001 存活（日志 mtime 不可用——claude -p 缓冲输出）。
-- **阶段级 timeout**：Stage 1 150min、Stage 2 120min（进程级 `timeout`，取典型用时的 2-3 倍——定位是抓挂死，不是卡正常慢速）。保证脚本自身永远能走到飞书推送段——systemd 的 5h TimeoutStartSec 只是最后兜底，若由它杀掉 cgroup 则推送不会发生。超时被杀的后果：Stage 2 被杀 = 周报降级为无精读版照常推送；Stage 1 被杀 = 立即推失败通知 + 05:00 看门狗在 X002 自动重跑。
+- **心跳**：运行期间每 60s touch `.heartbeat`，X003 看门狗以此判断 X002 存活（日志 mtime 不可用——claude -p 缓冲输出）。
+- **阶段级 timeout**：Stage 1 150min、Stage 2 120min（进程级 `timeout`，取典型用时的 2-3 倍——定位是抓挂死，不是卡正常慢速）。保证脚本自身永远能走到飞书推送段——systemd 的 5h TimeoutStartSec 只是最后兜底，若由它杀掉 cgroup 则推送不会发生。超时被杀的后果：Stage 2 被杀 = 周报降级为无精读版照常推送；Stage 1 被杀 = 立即推失败通知 + 05:00 看门狗在 X003 自动重跑。
 - **失败即失败**：claude exit 0 但没产出报告 → 脚本 exit 1，unit 状态如实记为失败。
 - **secrets 不进 argv**：webhook 一律走环境变量/curl --config（共享节点上 argv 对所有用户可见）；`.claude/settings.json` 里 deny 了 headless agent 对 credentials/feishu.json 的 Read。
 - **保洁**：raw_papers/candidates 等大文件 60 天后自动清理，tmp_pdf 每轮清空。
@@ -105,8 +105,8 @@ timer 配置要点：`OnCalendar=Tue *-*-* 02:00:00`、`Persistent=true`（节�
 **双节点注意事项**（2026-08-04 双跑事故后的架构）：
 - unit 文件和 enable 的 symlink 都在共享 home 里，**每个登录节点的 user manager 都会加载它们**。防重复运行靠的是 unit 里的 `ConditionHost=`，不是 enable/disable。
 - 所以**不要用 `systemctl --user disable` 来做「只停这个节点」**——symlink 是共享的，会两个节点一起关。单节点临时停用 `stop`（重启后会回来）。
-- fallback 检查在 X002，周二 05:00：X001 已出报告则静默退出；否则飞书通知你之后原地补跑。X001 上脚本失败（exit≠0）时 `run_radar.sh` 自己会立刻推「运行失败」，fallback 覆盖的是 X001 整个节点没跑起来的情况。
-- 两个节点都开了 linger；X002 的 linger 是 2026-08-04 补开的（之前靠残留 session 苟活，随时会掉）。
+- fallback 检查在 X003，周二 05:00：X002 已出报告则静默退出；否则飞书通知你之后原地补跑。X002 上脚本失败（exit≠0）时 `run_radar.sh` 自己会立刻推「运行失败」，fallback 覆盖的是 X002 整个节点没跑起来的情况。
+- 现役两节点都开了 linger（X003 的是 2026-09-10 补开；X002 的是 2026-08-04 补开）。
 
 ## 4. 零成本自检（smoke）
 
@@ -158,7 +158,7 @@ tail -30 /scratch/pf2m24/paper-radar/logs/run_$(date +%F).log
 | 脚本报 `\r` 相关语法错 | 从 Windows scp 过来的 CRLF | `sed -i 's/\r$//' 文件` |
 | carryover 论文在报告里全是质量 3 | carryover 不存 abstract，Stage-2 读不到 | 按 `memory/project_paper_radar_carryover_abstracts.md`：分数直接复用 carryover.json，abstract 从历史 raw_papers/candidates 按 id 找回 |
 | timer 没触发 | linger 被关 / unit 没 enable | `loginctl show-user pf2m24 \| grep -i linger` 应为 yes；`systemctl --user is-enabled paper-radar.timer` 应为 enabled |
-| 同一周收到两条周报推送 / 日志里两个 hostname | 某节点的 unit 丢了 `ConditionHost=`，或有人在别的节点 `start` 了主 timer | 2026-08-04 双跑事故同款。确认 `paper-radar.service`/`.timer` 里 `ConditionHost=loginX001*` 还在，X002 上只允许 fallback timer 活着 |
+| 同一周收到两条周报推送 / 日志里两个 hostname | 某节点的 unit 丢了 `ConditionHost=`，或有人在别的节点 `start` 了主 timer | 2026-08-04 双跑事故同款。确认 `paper-radar.service`/`.timer` 里 `ConditionHost=loginX002*` 还在，X003 上只允许 fallback timer 活着 |
 | claude 认证过期 | OAuth token 失效 | 交互式跑一次 `claude` 重新登录；认证文件在 `~/.claude/.credentials.json` |
 | OpenReview 403 | CAPTCHA 墙（非 UA 问题） | 无匿名解法；保持 `openreview.enabled: false` |
 
